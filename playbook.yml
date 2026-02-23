@@ -1,0 +1,24 @@
+---
+- name: Common setup on all PostgreSQL nodes
+  hosts: postgres
+  become: true
+  roles:
+    - common
+
+- name: Configure PostgreSQL master
+  hosts: master
+  become: true
+  roles:
+    - postgres-master
+
+- name: Configure PostgreSQL replicas
+  hosts: replicas
+  become: true
+  roles:
+    - postgres-replica
+
+- name: Configure Keepalived on all nodes
+  hosts: postgres
+  become: true
+  roles:
+    - keepalived

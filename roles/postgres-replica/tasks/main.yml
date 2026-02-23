@@ -1,0 +1,45 @@
+---
+- name: Stop PostgreSQL service on replica
+  service:
+    name: postgresql
+    state: stopped
+
+- name: Remove existing data directory
+  file:
+    path: /var/lib/postgresql/14/main
+    state: absent
+
+- name: Clone data from master using pg_basebackup
+  become_user: postgres
+  command: >
+    pg_basebackup
+    -h 192.168.56.10
+    -U replicator
+    -D /var/lib/postgresql/14/main
+    -P -Xs -R
+  environment:
+    PGPASSWORD: "replicator_pass"
+
+- name: Create standby.signal file
+  file:
+    path: /var/lib/postgresql/14/main/standby.signal
+    state: touch
+    owner: postgres
+    group: postgres
+    mode: '0600'
+
+- name: Set primary connection info in postgresql.auto.conf
+  lineinfile:
+    path: /var/lib/postgresql/14/main/postgresql.auto.conf
+    regexp: '^primary_conninfo'
+    line: "primary_conninfo = 'host=192.168.56.10 port=5432 user=replicator password=replicator_pass application_name={{ inventory_hostname }}'"
+    create: true
+    owner: postgres
+    group: postgres
+    mode: '0600'
+
+- name: Start PostgreSQL service on replica
+  service:
+    name: postgresql
+    state: started
+    enabled: true

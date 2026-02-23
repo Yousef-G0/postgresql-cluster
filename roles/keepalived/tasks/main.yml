@@ -1,0 +1,29 @@
+---
+- name: Install keepalived
+  apt:
+    name: keepalived
+    state: present
+    update_cache: true
+
+- name: Deploy PostgreSQL health check script
+  copy:
+    src: check_postgres.sh
+    dest: /etc/keepalived/check_postgres.sh
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Deploy keepalived configuration
+  template:
+    src: keepalived.conf.j2
+    dest: /etc/keepalived/keepalived.conf
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart keepalived
+
+- name: Enable and start keepalived
+  service:
+    name: keepalived
+    state: started
+    enabled: true

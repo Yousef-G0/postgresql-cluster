@@ -1,0 +1,67 @@
+---
+- name: Configure listen_addresses
+  lineinfile:
+    path: /etc/postgresql/14/main/postgresql.conf
+    regexp: "^#?listen_addresses"
+    line: "listen_addresses = '*'"
+  notify: Restart PostgreSQL
+
+- name: Configure wal_level
+  lineinfile:
+    path: /etc/postgresql/14/main/postgresql.conf
+    regexp: "^#?wal_level"
+    line: "wal_level = replica"
+  notify: Restart PostgreSQL
+
+- name: Configure max_wal_senders
+  lineinfile:
+    path: /etc/postgresql/14/main/postgresql.conf
+    regexp: "^#?max_wal_senders"
+    line: "max_wal_senders = 10"
+  notify: Restart PostgreSQL
+
+- name: Configure wal_keep_size
+  lineinfile:
+    path: /etc/postgresql/14/main/postgresql.conf
+    regexp: "^#?wal_keep_size"
+    line: "wal_keep_size = 1GB"
+  notify: Restart PostgreSQL
+
+- name: Configure hot_standby
+  lineinfile:
+    path: /etc/postgresql/14/main/postgresql.conf
+    regexp: "^#?hot_standby"
+    line: "hot_standby = on"
+  notify: Restart PostgreSQL
+
+- name: Configure pg_hba.conf to allow replication connections
+  template:
+    src: pg_hba.conf.j2
+    dest: /etc/postgresql/14/main/pg_hba.conf
+    owner: postgres
+    group: postgres
+    mode: '0640'
+  notify: Restart PostgreSQL
+
+- name: Ensure PostgreSQL is started
+  service:
+    name: postgresql
+    state: started
+    enabled: true
+
+- name: Flush handlers to apply config before creating user
+  meta: flush_handlers
+
+- name: Wait for PostgreSQL socket to be ready
+  wait_for:
+    path: /var/run/postgresql/.s.PGSQL.5432
+    state: present
+    timeout: 30
+
+- name: Create replication user
+  become_user: postgres
+  postgresql_user:
+    name: replicator
+    password: "replicator_pass"
+    role_attr_flags: REPLICATION,LOGIN
+    state: present

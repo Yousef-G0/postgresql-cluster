@@ -1,0 +1,33 @@
+! Keepalived configuration - managed by Ansible
+! Node: {{ inventory_hostname }}
+
+vrrp_script check_postgres {
+    script "/etc/keepalived/check_postgres.sh"
+    interval 2       # Run every 2 seconds
+    weight  -30      # Subtract 30 from priority if script fails
+    fall    2        # Need 2 failures to trigger
+    rise    2        # Need 2 successes to recover
+}
+
+vrrp_instance VI_1 {
+    state {% if inventory_hostname == 'pg-master' %}MASTER{% else %}BACKUP{% endif %}
+
+    interface enp0s8          # The private network interface in VirtualBox
+    virtual_router_id 51
+    priority {% if inventory_hostname == 'pg-master' %}100{% else %}90{% endif %}
+
+    advert_int 1              # VRRP advertisement interval (seconds)
+
+    authentication {
+        auth_type PASS
+        auth_pass pg_vip_secret
+    }
+
+    virtual_ipaddress {
+        192.168.56.100/24 dev enp0s8
+    }
+
+    track_script {
+        check_postgres
+    }
+}
